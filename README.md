@@ -1,119 +1,89 @@
-# 💬 Chatly - Real-time Chat Application
+# Chatly SDK demo
 
-Fully functional real-time chat application built with **[chatly-sdk v2.0.0](https://github.com/bharath-arch/chatly-sdk/tree/2.0.0)** [![npm version](https://img.shields.io/npm/v/chatly-sdk.svg)](https://www.npmjs.com/package/chatly-sdk), React, TypeScript, and WebSocket.
+A chat app built with [**chatly-sdk**](https://github.com/bharath-arch/chatly-sdk) 3.x: a React client and a Node.js server.
 
-## ✨ Features
+**The SDK:** [GitHub](https://github.com/bharath-arch/chatly-sdk) · [npm](https://www.npmjs.com/package/chatly-sdk) · [Documentation](https://github.com/bharath-arch/chatly-sdk#readme) · [Server guide](https://github.com/bharath-arch/chatly-sdk/blob/main/docs/server.md) · [Moving from 2.x](https://github.com/bharath-arch/chatly-sdk/blob/main/docs/migration-v2-to-v3.md)
 
-- User creation and authentication
-- 1-to-1 real-time messaging
-- End-to-end encrypted messages
-- Auto-reconnection with message queue and retry
-- Message timestamps
-- Online/offline status indicators
-- Message delivery and read status
-- Message persistence across sessions
+> [!IMPORTANT]
+> Messages and files are end-to-end encrypted, but **no independent third party has audited the SDK yet** ([#22](https://github.com/bharath-arch/chatly-sdk/issues/22)). This is a demo: its sign-in is deliberately simple, see [below](#before-you-build-on-it).
 
-## 🚀 Quick Start
+## Try it
 
-### Prerequisites
+You need [Node.js](https://nodejs.org/) 22 or newer.
 
-- Node.js (v16 or higher)
-- npm or yarn
-- MongoDB (local or cloud instance)
+**1. Start the server.** Without a database, keeping everything in memory:
 
-### Installation & Setup
-
-1. **Start the WebSocket Server**
-
-   Open a terminal and run:
-
-   ```bash
-   cd server
-   npm install
-   npm run dev
-   ```
-
-   The server will run on `ws://localhost:8080`.
-
-2. **Start the React Client**
-
-   Open a new terminal and run:
-
-   ```bash
-   cd client
-   npm install
-   npm run dev
-   ```
-
-   The app will be available at `http://localhost:5173`.
-
-## 📖 Usage
-
-### Testing Real-Time Chat
-
-1. Open `http://localhost:5173` in **two separate browser windows** (or use incognito for one).
-2. In Window 1: Create or login as "Alice".
-3. In Window 2: Create or login as "Bob".
-4. In Window 1: Select "Bob" from the user list and send a message — it will appear instantly in Window 2.
-5. Exchange messages to see real-time delivery, status updates, and online indicators.
-
-### Testing Message Persistence
-
-1. Send several messages between users.
-2. Refresh or close the browser.
-3. Login again — previous messages will load from the database.
-
-### Testing Reconnection
-
-1. While chatting, stop the server (Ctrl+C in the server terminal).
-2. Clients will display "Reconnecting..." status.
-3. Restart the server (`npm run dev`).
-4. Clients will automatically reconnect, resume the session, and sync any queued messages.
-
-## 🏗️ Architecture
-
-```
-chatly-app/
-├── server/          # WebSocket server (Node.js + ws)
-│   ├── index.js     # Connection handling, routing, broadcasting
-│   └── package.json
-│
-└── client/          # React frontend
-    ├── src/
-    │   ├── components/   # UI components
-    │   ├── hooks/        # useChatSDK custom hook
-    │   ├── stores/       # Local storage adapters
-    │   ├── App.tsx
-    │   └── main.tsx
-    └── package.json
+```bash
+git clone https://github.com/bharath-arch/chatly-sdk-demo.git
+cd chatly-sdk-demo/server
+npm install
+npm run start:memory
 ```
 
-## 🔧 Technology Stack
+Or with [MongoDB](https://www.mongodb.com/) running on your computer, so that accounts survive a restart:
 
-- **Frontend**: React 18, TypeScript, Vite
-- **Chat SDK**: [chatly-sdk@2.0.0](https://www.npmjs.com/package/chatly-sdk) (end-to-end encryption, event-driven)
-- **Transport**: WebSocket (`ws` library)
-- **Database**: MongoDB (for message persistence and user data)
-- **Styling**: Vanilla CSS (modern, responsive design)
+```bash
+npm start
+```
 
-## 🔒 Security
+**2. Start the client** in a second terminal:
 
-All messages are **end-to-end encrypted** using the chatly-sdk's built-in layer (ECDH P-256 key exchange + AES-256-GCM). The server only routes encrypted payloads and cannot access plaintext content.
+```bash
+cd chatly-sdk-demo/client
+npm install
+npm run dev
+```
 
-## 📦 Production Deployment
+**3. Chat with yourself.** Open <http://localhost:5173> in two tabs, and create a different user in each.
 
-1. Deploy the WebSocket server to a cloud provider (e.g., AWS, Render, Heroku, Vercel).
-2. Update the WebSocket URL in `client/src/hooks/useChatSDK.ts`.
-3. Build the client: `cd client && npm run build`.
-4. Serve the static files from `client/dist` (e.g., via Nginx, Vercel, Netlify).
-5. Use **WSS** (secure WebSockets) in production with a valid SSL certificate.
-6. Scale with load balancers and consider Redis for presence/status in larger deployments.
-7. For extended history, switch to IndexedDB or a custom storage adapter.
+## Features
 
-## 🤝 Contributing
+- 1:1 chats, with images and documents up to 10 MB
+- Sent, delivered and read, plus unread counts
+- Who is online, and who is typing
+- Messages wait on the server while the recipient is away, and in the browser while the server is away
+- Safety numbers, to check that nobody is in between
 
-This project demonstrates the power of chatly-sdk v2.0.0. Feel free to fork, extend with group chats, media sharing, or other features, and submit pull requests!
+## How it works
 
-## 📄 License
+```
+Browser                                Server                               MongoDB
+React + chatly-sdk                     chatly-sdk/server + a small API
+├─ private keys (IndexedDB)            ├─ delivers encrypted messages  ───▶ messages that still wait
+├─ encrypted history (IndexedDB)  ◀──▶ ├─ hands out public keys        ───▶ public keys
+└─ encrypts and decrypts               ├─ accounts                     ───▶ usernames
+                                       └─ encrypted files (uploads/)
+```
 
-MIT
+The server never has the keys, so it cannot read messages or files. It does see who writes to whom and when, and who is typing.
+
+This also means that **an account works only in the browser that created it**. Clearing that browser's data deletes the account's keys and history for good.
+
+| File | Shows how to |
+|---|---|
+| [`client/src/chat/createSDK.ts`](client/src/chat/createSDK.ts) | set up the SDK in a browser |
+| [`client/src/hooks/useChatSDK.ts`](client/src/hooks/useChatSDK.ts) | use it from React: messages, receipts, presence, files |
+| [`client/src/chat/messageStore.ts`](client/src/chat/messageStore.ts) | keep the history in IndexedDB |
+| [`server/server.js`](server/server.js) | run `ChatServer` next to your own API |
+| [`server/stores/mongodb.js`](server/stores/mongodb.js) | keep public keys and waiting messages in MongoDB |
+
+## Settings
+
+| Variable | For | Default |
+|---|---|---|
+| `MONGODB_URI` | server | `mongodb://127.0.0.1:27017/chatly_v3` |
+| `PORT`, `HOST` | server | `8080`, `127.0.0.1` |
+| `SERVER_URL` | client (`npm run dev`) | `http://127.0.0.1:8080` |
+
+`npm test` in `server` runs the tests, also against MongoDB if you set `MONGODB_URI` to a database that they may write to.
+
+## Before you build on it
+
+- **Sign-in.** The server gives each new account a token that never expires, and the browser keeps it in `localStorage`. Use real accounts and short-lived tokens instead.
+- **Who may see whom.** Everyone sees every user, and may write to them. Limit that with `canSend` and `canSeePresence`.
+- **Limits.** The SDK limits chat traffic, but nothing limits how many accounts or files someone creates, and uploaded files are never deleted.
+- **HTTPS.** Browsers offer their encryption only over HTTPS or on `localhost`.
+
+## If you used the old version of this demo
+
+It used chatly-sdk 2.0.0, encrypted messages on the server, and stored everyone's private keys there. Its data does not work with this version, which uses a new database (`chatly_v3`) and does not touch the old one. If you do not need the old demo data, delete the `chatly` database and the files in `server/uploads`.

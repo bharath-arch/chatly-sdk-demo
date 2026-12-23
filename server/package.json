@@ -1,18 +1,21 @@
 {
   "name": "chatly-server",
-  "version": "1.0.0",
-  "description": "WebSocket server for chatly-sdk chat application",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Chatly demo server: accounts, public keys and message delivery",
   "type": "module",
+  "main": "index.js",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "start": "node index.js",
-    "dev": "nodemon index.js"
+    "dev": "node --watch index.js",
+    "start:memory": "node index.js --memory",
+    "test": "node --test"
   },
   "dependencies": {
-    "chatly-sdk": "2.0.0",
-    "mongoose": "^9.1.1",
-    "ws": "^8.18.0"
-  },
-  "devDependencies": {
-    "nodemon": "^3.1.11"
+    "chatly-sdk": "^3.0.0",
+    "mongodb": "^7.0.0"
   }
 }
