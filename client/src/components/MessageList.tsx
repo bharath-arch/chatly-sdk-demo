@@ -1,20 +1,23 @@
 import { useEffect, useRef } from 'react';
-import type { User, Message } from '../hooks/useChatSDK';
+import { MediaType } from 'chatly-sdk';
+import type { MediaAttachment, UserProfile } from 'chatly-sdk';
+import type { ChatMessage } from '../hooks/useChatSDK';
 
 interface MessageListProps {
-  messages: Message[];
-  currentUser: User | null;
-  typingUsers: Set<string>;
-  onDecrypt?: any;
+  messages: ChatMessage[];
+  currentUser: UserProfile;
+  typing: boolean;
 }
 
-export function MessageList({ messages, currentUser, typingUsers, onDecrypt }: MessageListProps) {
+const STATUS_ICONS = { pending: '🕓', sent: '✓', delivered: '✓✓', read: '✓✓ Read' };
+
+export function MessageList({ messages, currentUser, typing }: MessageListProps) {
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   // Auto-scroll to bottom when new messages arrive
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages]);
+  }, [messages.length, typing]);
 
   return (
     <div className="message-list">
@@ -23,20 +26,16 @@ export function MessageList({ messages, currentUser, typingUsers, onDecrypt }: M
           <p>No messages yet. Start the conversation!</p>
         </div>
       ) : (
-        messages.map((message) => {
-          const isOwnMessage = message.senderId === currentUser?.id;
-          
-          return (
-            <MessageItem
-              key={message.id}
-              message={message}
-              isOwnMessage={isOwnMessage}
-            />
-          );
-        })
+        messages.map((message) => (
+          <MessageItem
+            key={message.id}
+            message={message}
+            isOwnMessage={message.senderId === currentUser.id}
+          />
+        ))
       )}
 
-      {typingUsers.size > 0 && (
+      {typing && (
         <div className="typing-indicator">
           <span className="typing-dots">
             <span></span>
@@ -53,66 +52,56 @@ export function MessageList({ messages, currentUser, typingUsers, onDecrypt }: M
 }
 
 interface MessageItemProps {
-  message: Message;
+  message: ChatMessage;
   isOwnMessage: boolean;
 }
 
 function MessageItem({ message, isOwnMessage }: MessageItemProps) {
-  const [decryptedText, setDecryptedText] = useState<string>('');
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    // With SDK on BE, we prefer message.text (plaintext)
-    setDecryptedText(message.text || message.ciphertext || '');
-    setLoading(false);
-  }, [message]);
-
-  const formatTime = (timestamp: number) => {
-    const date = new Date(timestamp);
-    return date.toLocaleTimeString('en-US', {
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-  };
+  const { text, media, status = 'pending', timestamp } = message;
 
   return (
     <div className={`message ${isOwnMessage ? 'message-own' : 'message-other'}`}>
       <div className="message-bubble">
-        {loading ? (
-          <span className="message-loading">Decrypting...</span>
-        ) : (
-          <div className="message-content">
-            {message.type === 'media' && message.media ? (
-              <div className="media-message">
-                {message.media.type === 'image' ? (
-                  <img src={message.media.data} alt={message.media.metadata?.name} className="chat-image" />
-                ) : (
-                  <div className="file-attachment">
-                    <span>📄 {message.media.metadata?.name}</span>
-                    <a href={message.media.data} download={message.media.metadata?.name} className="btn-download">
-                      Download
-                    </a>
-                  </div>
-                )}
-                {message.text && <p className="media-caption">{message.text}</p>}
-              </div>
-            ) : (
-              <p className="message-text">{decryptedText}</p>
-            )}
-          </div>
-        )}
-        <div className="message-meta">
-          <span className="message-time">{formatTime(message.timestamp)}</span>
-          {isOwnMessage && (
-            <span className="message-status">
-              {message.status === 'sent' ? '✓' : '✓✓'}
-            </span>
+        <div className="message-content">
+          {media && <Media media={media} />}
+          {text === undefined ? (
+            <p className="message-loading">This message cannot be read on this device</p>
+          ) : (
+            text && <p className={media ? 'media-caption' : 'message-text'}>{text}</p>
           )}
+        </div>
+        <div className="message-meta">
+          <span className="message-time">{formatTime(timestamp)}</span>
+          {isOwnMessage && <span className="message-status">{STATUS_ICONS[status]}</span>}
         </div>
       </div>
     </div>
   );
 }
 
-// Add this import at the top
-import { useState } from 'react';
+function Media({ media }: { media: MediaAttachment }) {
+  const { filename, mimeType } = media.metadata;
+
+  return (
+    <div className="media-message">
+      {media.type === MediaType.IMAGE ? (
+        <img src={`data:${mimeType};base64,${media.data}`} alt={filename} className="chat-image" />
+      ) : (
+        <div className="file-attachment">
+          <span>📄 {filename}</span>
+          {/* Never the sender's own file type: the browser should save it, not open it */}
+          <a href={`data:application/octet-stream;base64,${media.data}`} download={filename} className="btn-download">
+            Download
+          </a>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function formatTime(timestamp: number): string {
+  return new Date(timestamp).toLocaleTimeString('en-US', {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}

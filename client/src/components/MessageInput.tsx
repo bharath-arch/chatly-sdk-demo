@@ -4,10 +4,9 @@ interface MessageInputProps {
   onSendMessage: (text: string) => Promise<void>;
   onSendMedia: (file: File) => Promise<void>;
   onTyping: (isTyping: boolean) => void;
-  disabled?: boolean;
 }
 
-export function MessageInput({ onSendMessage, onSendMedia, onTyping, disabled }: MessageInputProps) {
+export function MessageInput({ onSendMessage, onSendMedia, onTyping }: MessageInputProps) {
   const [message, setMessage] = useState('');
   const [sending, setSending] = useState(false);
   const typingTimeoutRef = useRef<number | null>(null);
@@ -38,12 +37,11 @@ export function MessageInput({ onSendMessage, onSendMedia, onTyping, disabled }:
     setSending(true);
     try {
       await onSendMedia(file);
-      if (fileInputRef.current) {
-        fileInputRef.current.value = '';
-      }
     } catch (error) {
       console.error('Failed to send file:', error);
     } finally {
+      // Also after a failure, so that the same file can be chosen again
+      if (fileInputRef.current) fileInputRef.current.value = '';
       setSending(false);
     }
   };
@@ -81,7 +79,7 @@ export function MessageInput({ onSendMessage, onSendMedia, onTyping, disabled }:
         onChange={handleFileChange}
         style={{ display: 'none' }}
         id="file-upload"
-        accept="image/*,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
+        accept="image/jpeg,image/png,image/gif,image/webp,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
       />
       <label htmlFor="file-upload" className="btn-icon">
         📎
@@ -91,12 +89,12 @@ export function MessageInput({ onSendMessage, onSendMedia, onTyping, disabled }:
         value={message}
         onChange={handleChange}
         placeholder="Type a message..."
-        disabled={disabled || sending}
+        disabled={sending}
         autoFocus
       />
       <button
         type="submit"
-        disabled={!message.trim() || disabled || sending}
+        disabled={!message.trim() || sending}
         className="btn-send"
       >
         {sending ? '⏳' : '📤'}

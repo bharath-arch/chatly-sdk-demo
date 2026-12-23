@@ -1,21 +1,20 @@
 import { useState } from 'react';
-import type { User } from '../hooks/useChatSDK';
+import type { Account } from '../chat/accounts';
 
 interface AuthProps {
-  onLogin: (username: string) => Promise<User>;
-  users: User[];
-  onGetUsers: () => Promise<User[]>;
+  onLogin: (username: string) => Promise<void>;
+  /** Created in this browser earlier */
+  accounts: Account[];
+  notice: string;
 }
 
-export function Auth({ onLogin, users, onGetUsers }: AuthProps) {
+export function Auth({ onLogin, accounts, notice }: AuthProps) {
   const [username, setUsername] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    
-    if (!username.trim()) {
+  const login = async (name: string) => {
+    if (!name) {
       setError('Please enter a username');
       return;
     }
@@ -24,34 +23,16 @@ export function Auth({ onLogin, users, onGetUsers }: AuthProps) {
     setError('');
 
     try {
-      await onLogin(username.trim());
+      await onLogin(name);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Login failed');
-    } finally {
       setLoading(false);
     }
   };
 
-  const handleQuickLogin = async (user: User) => {
-    setLoading(true);
-    setError('');
-
-    try {
-      await onLogin(user.username);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Login failed');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleRefreshUsers = async () => {
-    setLoading(true);
-    try {
-      await onGetUsers();
-    } finally {
-      setLoading(false);
-    }
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    void login(username.trim());
   };
 
   return (
@@ -59,7 +40,7 @@ export function Auth({ onLogin, users, onGetUsers }: AuthProps) {
       <div className="auth-card">
         <div className="auth-header">
           <h1>💬 Chatly</h1>
-          <p>Real-time encrypted chat</p>
+          <p>End-to-end encrypted chat, not independently audited yet</p>
         </div>
 
         <form onSubmit={handleSubmit} className="auth-form">
@@ -76,30 +57,23 @@ export function Auth({ onLogin, users, onGetUsers }: AuthProps) {
             />
           </div>
 
-          {error && <div className="error-message">{error}</div>}
+          {(error || notice) && <div className="error-message">{error || notice}</div>}
 
           <button type="submit" disabled={loading} className="btn-primary">
             {loading ? 'Loading...' : 'Create / Login'}
           </button>
         </form>
 
-        {users.length > 0 && (
+        {accounts.length > 0 && (
           <div className="existing-users">
             <div className="users-header">
-              <h3>Existing Users</h3>
-              <button
-                onClick={handleRefreshUsers}
-                className="btn-refresh"
-                disabled={loading}
-              >
-                🔄
-              </button>
+              <h3>Users in this browser</h3>
             </div>
             <div className="users-list">
-              {users.map((user) => (
+              {accounts.map(({ user }) => (
                 <button
                   key={user.id}
-                  onClick={() => handleQuickLogin(user)}
+                  onClick={() => void login(user.username)}
                   className="user-item"
                   disabled={loading}
                 >
