@@ -114,7 +114,8 @@ for (const [name, openStores] of Object.entries(kinds)) {
     });
 
     test('hands out each one-time key once, and none of an old identity', async () => {
-      const { user } = await createDevice();
+      const { user, sdk } = await createDevice();
+      await sdk.disconnect(); // It would upload more keys in the meantime
       const directory = stores.keyDirectory;
       const count = await directory.countOneTimeKeys(user.id);
       assert(count > 20);
@@ -174,6 +175,8 @@ for (const [name, openStores] of Object.entries(kinds)) {
       // The server may close the connection before it has read everything
       const large = await call('POST', '/api/files', { token, body: 'a'.repeat(21 * 1024 * 1024) }).catch(() => undefined);
       assert(!large || large.status === 413);
+      // The refused upload must not break the requests after it
+      for (let i = 0; i < 3; i++) assert.equal((await call('GET', '/api/users', { token })).status, 200);
     });
 
     test('accounts and waiting messages survive a restart of the server', { skip: name === 'memory' }, async () => {

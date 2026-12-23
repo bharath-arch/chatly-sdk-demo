@@ -125,6 +125,8 @@ export async function createServer({ stores, port, host, uploads = './uploads' }
     handle(request, response).catch((error) => {
       if (!(error instanceof HttpError)) console.error('❌', error);
       if (response.headersSent) return response.destroy();
+      // The rest of a refused upload is still on its way, so nothing else can use this connection
+      if (!request.complete) response.setHeader('Connection', 'close');
       const known = error instanceof HttpError;
       sendJSON(response, known ? error.status : 500, { error: known ? error.message : 'Server error' });
     });
