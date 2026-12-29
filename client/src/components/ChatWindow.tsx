@@ -16,6 +16,8 @@ interface ChatWindowProps {
   onGetSafetyNumber: (contactId: string) => Promise<{ number: string; verified: boolean }>;
   onVerify: (contactId: string, number: string) => Promise<void>;
   onLogout: () => void;
+  /** Undefined while calls are not ready */
+  onCall: ((video: boolean) => void) | undefined;
 }
 
 export function ChatWindow({
@@ -30,6 +32,7 @@ export function ChatWindow({
   onGetSafetyNumber,
   onVerify,
   onLogout,
+  onCall,
 }: ChatWindowProps) {
   return (
     <div className="chat-window">
@@ -45,6 +48,12 @@ export function ChatWindow({
           )}
         </div>
         <div className="chat-header-right">
+          {contact && onCall && (
+            <>
+              <button className="btn-icon" title={`Call ${contact.username}`} onClick={() => onCall(false)}>📞</button>
+              <button className="btn-icon" title={`Call ${contact.username} with video`} onClick={() => onCall(true)}>📹</button>
+            </>
+          )}
           <button onClick={onLogout} className="btn-logout">
             Logout
           </button>

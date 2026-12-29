@@ -6,12 +6,15 @@ import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import {
   ChatSDK, EVENTS, InMemoryGroupStore, InMemoryKeyStore, InMemoryMessageStore, InMemoryUserStore,
-  LogLevel, ServerKeyDirectory, WebSocketClient,
+  LogLevel, serverGroupCalls, ServerKeyDirectory, WebSocketClient,
 } from 'chatly-sdk';
 import { createServer } from '../server.js';
 import { openMemoryStores } from '../stores/memory.js';
 
 const { MONGODB_URI } = process.env; // A database that the tests may write to
+
+// Nothing runs there. It is enough for what these tests ask
+const livekit = { url: 'ws://127.0.0.1:9', apiKey: 'devkey', apiSecret: 'secret' };
 
 const kinds = {
   memory: async () => openMemoryStores(),
@@ -24,7 +27,7 @@ for (const [name, openStores] of Object.entries(kinds)) {
     const devices = [];
 
     const start = async () => {
-      server = await createServer({ stores, port: 0, host: '127.0.0.1', uploads });
+      server = await createServer({ stores, port: 0, host: '127.0.0.1', uploads, livekit });
       url = `http://127.0.0.1:${server.port}`;
     };
     before(async () => {
@@ -52,6 +55,7 @@ for (const [name, openStores] of Object.entries(kinds)) {
     async function createDevice() {
       const device = { token: undefined, received: [] };
       const transport = new WebSocketClient(`${url.replace('http', 'ws')}/ws`, { getToken: () => device.token });
+      device.transport = transport;
       const userStore = new InMemoryUserStore();
       device.sdk = new ChatSDK({
         transport,
@@ -152,7 +156,7 @@ for (const [name, openStores] of Object.entries(kinds)) {
 
     test('refuses strangers and wrong input', async () => {
       const { token } = await createDevice();
-      for (const [method, route] of [['GET', '/api/users'], ['GET', '/api/events'], ['POST', '/api/typing'], ['POST', '/api/files'], ['GET', `/api/files/${randomUUID()}`]]) {
+      for (const [method, route] of [['GET', '/api/users'], ['GET', '/api/events'], ['POST', '/api/typing'], ['POST', '/api/files'], ['GET', '/api/groups'], ['GET', `/api/files/${randomUUID()}`]]) {
         assert.equal((await call(method, route)).status, 401, route);
         assert.equal((await call(method, route, { token: 'wrong' })).status, 401, route);
       }
@@ -165,6 +169,54 @@ for (const [name, openStores] of Object.entries(kinds)) {
       const stranger = new WebSocketClient(`${url.replace('http', 'ws')}/ws`, { getToken: () => 'wrong' });
       await assert.rejects(stranger.connect(randomUUID()));
       await stranger.disconnect();
+    });
+
+    test('groups are known to their members only', async () => {
+      const [alice, bob, carol] = [await createDevice(), await createDevice(), await createDevice()];
+      const create = (body, token = alice.token) => call('POST', '/api/groups', { token, body });
+      const response = await create({ name: ' Team ', memberIds: [bob.user.id, bob.user.id] });
+      const group = await response.json();
+      assert.equal(group.name, 'Team');
+      assert.deepEqual(group.members.map(({ id }) => id), [alice.user.id, bob.user.id]);
+      const groupsOf = async ({ token }) => (await (await call('GET', '/api/groups', { token })).json()).map(({ id }) => id);
+      assert.deepEqual([await groupsOf(alice), await groupsOf(bob), await groupsOf(carol)], [[group.id], [group.id], []]);
+      for (const bad of [{ name: '', memberIds: [bob.user.id] }, { name: 'x' }, { name: 'x', memberIds: [] }, { name: 'x', memberIds: ['stranger'] }]) {
+        assert.equal((await create(bad)).status, 400);
+      }
+      assert.equal((await create({ name: 'x', memberIds: [bob.user.id] }, 'wrong')).status, 401);
+    });
+
+    test('only the one who made a group is the host of its call', async () => {
+      const [alice, bob, carol] = [await createDevice(), await createDevice(), await createDevice()];
+      const { id } = await (await call('POST', '/api/groups', { token: alice.token, body: { name: 'Team', memberIds: [bob.user.id] } })).json();
+      const callsOf = ({ transport }) => serverGroupCalls(transport);
+      const link = await callsOf(alice).createLink(id);
+      assert.equal(link.groupId, id);
+      await assert.rejects(callsOf(bob).createLink(id), /Only a host/);
+      await assert.rejects(callsOf(carol).join(id), /not a member/);
+    });
+
+    test('a guest can do nothing but take part in a call', async () => {
+      const { user, token } = await createDevice();
+      const guest = { ...user, id: randomUUID() }; // The same name is fine: calls show that it is a guest
+      const response = await call('POST', '/api/guests', { body: guest });
+      assert.equal(response.status, 200);
+      const guestToken = (await response.json()).token;
+      for (const [method, route] of [['GET', '/api/users'], ['GET', '/api/groups'], ['POST', '/api/groups'], ['POST', '/api/files'], ['GET', '/api/events']]) {
+        assert.equal((await call(method, route, { token: guestToken })).status, 401, route);
+      }
+      assert.equal((await call('POST', '/api/guests', { body: guest })).status, 409);
+      assert.equal((await call('POST', '/api/guests', { body: user })).status, 409);
+      assert.equal((await call('POST', '/api/users', { body: { ...guest, username: newName() } })).status, 409);
+      assert((await (await call('GET', '/api/users', { token })).json()).every(({ id }) => id !== guest.id));
+      const transport = new WebSocketClient(`${url.replace('http', 'ws')}/ws`, { getToken: () => guestToken });
+      await transport.connect(guest.id);
+      const message = { id: randomUUID(), senderId: guest.id, receiverId: user.id, ciphertext: 'chatly3.x', iv: '', timestamp: 1, type: 'text' };
+      try {
+        await assert.rejects(transport.send(message), (error) => error.details.code === 'forbidden');
+      } finally {
+        await transport.disconnect();
+      }
     });
 
     test('stores files, up to a limit', async () => {

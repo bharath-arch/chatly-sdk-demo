@@ -8,6 +8,11 @@ on:
 permissions:
   contents: read
 
+env:
+  # Until a version of chatly-sdk with calls is on npm, it is built from this branch. After
+  # that, update chatly-sdk in server and client, and remove the steps "Get the SDK"
+  SDK_REF: docs/77-calls-security-review
+
 jobs:
   server:
     runs-on: ubuntu-latest
@@ -23,6 +28,15 @@ jobs:
           node-version: 22
       - run: npm ci
         working-directory: server
+      - name: Get the SDK
+        run: |
+          git clone --quiet --depth 1 --branch "$SDK_REF" https://github.com/bharath-arch/chatly-sdk "$RUNNER_TEMP/sdk"
+          cd "$RUNNER_TEMP/sdk"
+          npm ci
+          npm run build
+          npm pack --pack-destination "$RUNNER_TEMP"
+      - run: npm install --no-save "$RUNNER_TEMP"/chatly-sdk-*.tgz
+        working-directory: server
       - run: npm test
         working-directory: server
         env:
@@ -37,5 +51,50 @@ jobs:
           node-version: 22
       - run: npm ci
         working-directory: client
+      - name: Get the SDK
+        run: |
+          git clone --quiet --depth 1 --branch "$SDK_REF" https://github.com/bharath-arch/chatly-sdk "$RUNNER_TEMP/sdk"
+          cd "$RUNNER_TEMP/sdk"
+          npm ci
+          npm run build
+          npm pack --pack-destination "$RUNNER_TEMP"
+      - run: npm install --no-save "$RUNNER_TEMP"/chatly-sdk-*.tgz
+        working-directory: client
       - run: npm run build
         working-directory: client
+
+  calls:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Get the SDK
+        run: |
+          git clone --quiet --depth 1 --branch "$SDK_REF" https://github.com/bharath-arch/chatly-sdk "$RUNNER_TEMP/sdk"
+          cd "$RUNNER_TEMP/sdk"
+          npm ci
+          npm run build
+          npm pack --pack-destination "$RUNNER_TEMP"
+      - run: |
+          for folder in server client; do
+            (cd "$folder" && npm ci && npm install --no-save "$RUNNER_TEMP"/chatly-sdk-*.tgz)
+          done
+          cd e2e && npm ci && npx playwright install chromium
+      - name: Call each other
+        working-directory: e2e
+        env:
+          LIVEKIT_URL: ws://127.0.0.1:7880
+          SCREENSHOTS: ${{ runner.temp }}/screenshots
+        run: |
+          docker run --detach --name livekit --network host livekit/livekit-server:v1.13.11 \
+            --dev --bind 0.0.0.0 --node-ip "$(hostname -I | cut -d ' ' -f 1)"
+          timeout 60 sh -c 'until curl --silent --fail http://127.0.0.1:7880; do sleep 1; done'
+          npm test || { docker logs --tail 40 livekit; exit 1; }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: ${{ runner.temp }}/screenshots

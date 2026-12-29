@@ -745,3 +745,269 @@ body {
     transform: translateX(0);
   }
 }
+
+/* === CALLS === */
+.user-list > .btn-link,
+.new-group {
+  margin-bottom: 24px;
+}
+
+.main-content {
+  position: relative;
+}
+
+.call {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 60vh;
+  max-height: 100vh;
+  padding: 12px 16px;
+  background: #000;
+  border-bottom: 1px solid var(--border-color);
+}
+
+/* Only the call, while the chat stays below for 1:1 calls */
+.call-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.call-header h2 {
+  font-size: 18px;
+}
+
+.call-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 8px;
+}
+
+.call-tiles {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 8px;
+  overflow-y: auto;
+}
+
+.call-stage.with-stage .call-tiles {
+  flex: 0 0 220px;
+  grid-template-columns: 1fr;
+  align-content: start;
+}
+
+.tile {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 130px;
+  overflow: hidden;
+  background: var(--bg-tertiary);
+  border: 2px solid transparent;
+  border-radius: 12px;
+}
+
+.tile.large {
+  flex: 1;
+  min-width: 0;
+}
+
+.tile.speaking {
+  border-color: var(--success);
+}
+
+.tile.own {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  width: 180px;
+  box-shadow: var(--shadow-md);
+}
+
+.tile video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* A screen must be visible as a whole */
+.tile.large video {
+  object-fit: contain;
+}
+
+.mirrored {
+  transform: scaleX(-1);
+}
+
+.tile-avatar {
+  font-size: 48px;
+}
+
+.tile-name {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  max-width: calc(100% - 16px);
+  padding: 2px 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  background: rgba(0, 0, 0, 0.65);
+  border-radius: 6px;
+}
+
+.tile-guest {
+  color: var(--warning);
+}
+
+.tile-reaction {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  font-size: 36px;
+}
+
+.tile-actions {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  gap: 4px;
+}
+
+.tile-actions button,
+.call-button {
+  color: inherit;
+  background: rgba(0, 0, 0, 0.65);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.tile-actions button {
+  padding: 2px 6px;
+}
+
+.call-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.call-button {
+  min-width: 44px;
+  height: 44px;
+  font-size: 20px;
+  background: var(--bg-tertiary);
+  border-radius: 22px;
+}
+
+.call-button:hover {
+  background: var(--bg-hover);
+}
+
+.call-button:focus-visible,
+.tile-actions button:focus-visible {
+  outline: 2px solid var(--accent-secondary);
+}
+
+.call-button.on {
+  border-color: var(--success);
+}
+
+.call-button.small {
+  background: none;
+  border: none;
+}
+
+.call-button.leave {
+  background: var(--error);
+}
+
+.call-status,
+.call-hands {
+  text-align: center;
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+.call-recorded {
+  text-align: center;
+  font-weight: 600;
+  color: var(--error);
+}
+
+.call-notice,
+.incoming-call {
+  padding: 10px 16px;
+  background: var(--bg-tertiary);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.incoming-call {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-left: 4px solid var(--success);
+}
+
+.call-host {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  font-size: 14px;
+}
+
+.device-settings {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  margin-bottom: 8px;
+  font-size: 14px;
+}
+
+.device-settings select {
+  margin-left: 8px;
+  max-width: 220px;
+  padding: 6px;
+  color: inherit;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+}
+
+.group-page,
+.join-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.group-page {
+  align-items: center;
+  padding: 32px;
+  overflow-y: auto;
+}
+
+.join-preview .tile {
+  width: 320px;
+  height: 200px;
+  max-width: 100%;
+  align-self: center;
+}
+
+.join-preview form,
+.new-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
