@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ConnectionState } from 'chatly-sdk';
-import type { UserProfile } from 'chatly-sdk';
+import type { Group, UserProfile } from 'chatly-sdk';
+import { NewGroup } from './NewGroup';
 
 interface UserStatusProps {
   contacts: UserProfile[];
@@ -8,6 +9,11 @@ interface UserStatusProps {
   onlineUsers: Set<string>;
   countUnread: (userId: string) => number;
   connectionState: ConnectionState;
+  groups: Group[];
+  /** Who is in the call of each group */
+  inCall: Record<string, string[]>;
+  onSelectGroup: (group: Group) => void;
+  onCreateGroup: (name: string, memberIds: string[]) => Promise<void>;
 }
 
 const CONNECTION_TEXT: Record<ConnectionState, string> = {
@@ -18,7 +24,7 @@ const CONNECTION_TEXT: Record<ConnectionState, string> = {
   [ConnectionState.FAILED]: '💥 Connection Failed',
 };
 
-export function UserStatus({ contacts, onSelect, onlineUsers, countUnread, connectionState }: UserStatusProps) {
+export function UserStatus({ contacts, onSelect, onlineUsers, countUnread, connectionState, groups, inCall, onSelectGroup, onCreateGroup }: UserStatusProps) {
   const [searchTerm, setSearchTerm] = useState('');
 
   const found = contacts.filter((user) =>
@@ -42,6 +48,17 @@ export function UserStatus({ contacts, onSelect, onlineUsers, countUnread, conne
       </div>
 
       <div className="user-list">
+        <h3>Groups</h3>
+        {groups.map((group) => (
+          <button key={group.id} onClick={() => onSelectGroup(group)} className="user-list-item">
+            <span className="user-avatar">👥</span>
+            <div className="user-info">
+              <span className="user-name">{group.name}</span>
+              <span className="user-status-badge">{inCall[group.id]?.length ? `📹 ${inCall[group.id]!.length} in a call` : `${group.members.length} members`}</span>
+            </div>
+          </button>
+        ))}
+        <NewGroup contacts={contacts} onCreate={onCreateGroup} />
         <h3>Available Users</h3>
         {found.length === 0 ? (
           <p className="no-users">

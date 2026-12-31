@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ConnectionState, createMediaAttachment, EVENTS } from 'chatly-sdk';
-import type { ChatSDK, MediaAttachment, Message, UserProfile, WebSocketClient } from 'chatly-sdk';
+import type { ChatSDK, Group, MediaAttachment, Message, UserProfile, WebSocketClient } from 'chatly-sdk';
 import { Api } from '../chat/api';
 import { findAccount, getSignedIn, listAccounts, saveAccount, setSignedIn } from '../chat/accounts';
 import type { Account } from '../chat/accounts';
@@ -20,12 +20,13 @@ export interface ChatMessage {
   status?: MessageStatus;
 }
 
-interface Client {
+export interface Client {
   me: UserProfile;
   sdk: ChatSDK;
   transport: WebSocketClient;
   store: IndexedDBMessageStore;
   api: Api;
+  nameOf(userId: string): string;
 }
 
 const TYPING_TIMEOUT = 5000;
@@ -36,6 +37,11 @@ export function useChatSDK() {
   const [connectionState, setConnectionState] = useState(ConnectionState.DISCONNECTED);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [users, setUsers] = useState<UserProfile[]>([]);
+  const [groups, setGroups] = useState<Group[]>([]);
+  const [openClient, setOpenClient] = useState<Client | null>(null);
+  const names = useRef(new Map<string, string>());
+  for (const { id, username } of users) names.current.set(id, username);
+  const nameOf = useCallback((userId: string) => names.current.get(userId) ?? 'Someone', []);
   const [contact, setContact] = useState<UserProfile | null>(null);
   const [typingUsers, setTypingUsers] = useState<Set<string>>(new Set());
   const [onlineUsers, setOnlineUsers] = useState<Set<string>>(new Set());
@@ -81,7 +87,7 @@ export function useChatSDK() {
       api.token = account.token;
       const store = new IndexedDBMessageStore(me.id);
       const { sdk, transport } = createSDK(api, store);
-      const client: Client = { me, sdk, transport, store, api };
+      const client: Client = { me, sdk, transport, store, api, nameOf };
       try {
         setUsers(await sdk.listUsers());
       } catch (cause) {
@@ -122,15 +128,24 @@ export function useChatSDK() {
       const addUsers = (added: UserProfile[]) =>
         setUsers((known) => [...known, ...added.filter(({ id }) => !known.some((user) => user.id === id))]);
       void api.followEvents(
-        () => void api.listUsers().then(addUsers, () => {}), // Whoever joined in the meantime
-        (event) => (event.type === 'user' ? addUsers([event.user]) : setTyping(event.userId, event.isTyping))
+        () => {
+          // What happened in the meantime
+          void api.listUsers().then(addUsers, () => {});
+          void api.listGroups().then(setGroups, () => {});
+        },
+        (event) => {
+          if (event.type === 'user') addUsers([event.user]);
+          else if (event.type === 'group') setGroups((known) => [...known.filter(({ id }) => id !== event.group.id), event.group]);
+          else setTyping(event.userId, event.isTyping);
+        }
       );
 
       clientRef.current = client;
+      setOpenClient(client);
       setSignedIn(me.id);
       setCurrentUser(me);
     },
-    [show, setStatus]
+    [show, setStatus, nameOf]
   );
 
   // Stay signed in after a reload
@@ -250,6 +265,10 @@ export function useChatSDK() {
 
   return {
     currentUser,
+    client: openClient,
+    groups,
+    nameOf,
+    createGroup: async (name: string, memberIds: string[]) => void (await clientRef.current!.api.createGroup(name, memberIds)),
     accounts: listAccounts(),
     restoring,
     connectionState,

@@ -1,7 +1,8 @@
-import type { UserProfile } from 'chatly-sdk';
+import type { Group, UserProfile } from 'chatly-sdk';
 
 export type ServerEvent =
   | { type: 'user'; user: UserProfile }
+  | { type: 'group'; group: Group }
   | { type: 'typing'; userId: string; isTyping: boolean };
 
 export class ApiError extends Error {
@@ -21,6 +22,24 @@ export class Api {
   async register(user: UserProfile): Promise<void> {
     const { token } = await this.request('POST', '/api/users', JSON.stringify(user)).then((r) => r.json());
     this.token = token;
+  }
+
+  /** A temporary user, who can only take part in a call. */
+  async registerGuest(user: UserProfile): Promise<void> {
+    const { token } = await this.request('POST', '/api/guests', JSON.stringify(user)).then((r) => r.json());
+    this.token = token;
+  }
+
+  async getConfig(): Promise<{ groupCalls: boolean }> {
+    return (await this.request('GET', '/api/config')).json();
+  }
+
+  async listGroups(): Promise<Group[]> {
+    return (await this.request('GET', '/api/groups')).json();
+  }
+
+  async createGroup(name: string, memberIds: string[]): Promise<Group> {
+    return (await this.request('POST', '/api/groups', JSON.stringify({ name, memberIds }))).json();
   }
 
   async listUsers(): Promise<UserProfile[]> {

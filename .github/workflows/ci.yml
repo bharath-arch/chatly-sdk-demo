@@ -39,3 +39,32 @@ jobs:
         working-directory: client
       - run: npm run build
         working-directory: client
+
+  calls:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          for folder in server client; do
+            (cd "$folder" && npm ci)
+          done
+          cd e2e && npm ci && npx playwright install chromium
+      - name: Call each other
+        working-directory: e2e
+        env:
+          LIVEKIT_URL: ws://127.0.0.1:7880
+          SCREENSHOTS: ${{ runner.temp }}/screenshots
+        run: |
+          docker run --detach --name livekit --network host livekit/livekit-server:v1.13.11 \
+            --dev --bind 0.0.0.0 --node-ip "$(hostname -I | cut -d ' ' -f 1)"
+          timeout 60 sh -c 'until curl --silent --fail http://127.0.0.1:7880; do sleep 1; done'
+          npm test || { docker logs --tail 40 livekit; exit 1; }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: ${{ runner.temp }}/screenshots

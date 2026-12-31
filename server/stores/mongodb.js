@@ -9,16 +9,18 @@ export async function openMongoStores(uri) {
   try {
     await client.connect();
     const db = client.db();
-    const [users, deviceKeys, oneTimeKeys, waiting] = ['users', 'deviceKeys', 'oneTimeKeys', 'waitingMessages'].map(
+    const [users, groups, deviceKeys, oneTimeKeys, waiting] = ['users', 'groups', 'deviceKeys', 'oneTimeKeys', 'waitingMessages'].map(
       (name) => db.collection(name)
     );
     await users.createIndex({ name: 1 }, { unique: true });
     await users.createIndex({ tokenHash: 1 }, { unique: true });
+    await groups.createIndex({ memberIds: 1 });
     await oneTimeKeys.createIndex({ userId: 1, identityKey: 1 });
     await waiting.createIndex({ userId: 1, _id: 1 });
     await waiting.createIndex({ userId: 1, senderId: 1, messageId: 1 }, { unique: true });
     return {
       users: new MongoUsers(users),
+      groups: new MongoGroups(groups),
       keyDirectory: new MongoKeyDirectory(deviceKeys, oneTimeKeys),
       queue: new MongoQueue(waiting),
       close: () => client.close(),
@@ -46,6 +48,25 @@ class MongoUsers {
   async findByTokenHash(tokenHash) {
     const found = await this.users.findOne({ tokenHash });
     return found ? toUser(found) : undefined;
+  }
+}
+
+class MongoGroups {
+  constructor(groups) {
+    this.groups = groups;
+  }
+
+  async create({ id, ...group }) {
+    await this.groups.insertOne({ _id: id, ...group });
+  }
+
+  async find(id) {
+    const found = await this.groups.findOne({ _id: id });
+    return found ? toGroup(found) : undefined;
+  }
+
+  async listFor(userId) {
+    return (await this.groups.find({ memberIds: userId }).sort({ createdAt: 1 }).toArray()).map(toGroup);
   }
 }
 
@@ -123,6 +144,10 @@ async function insertOnce(collection, document) {
     if (error.code === DUPLICATE_KEY) return false;
     throw error;
   }
+}
+
+function toGroup({ _id, ...group }) {
+  return { id: _id, ...group };
 }
 
 function toUser({ _id, username, identityKey, publicKey }) {
