@@ -8,11 +8,6 @@ on:
 permissions:
   contents: read
 
-env:
-  # Until a version of chatly-sdk with calls is on npm, it is built from this branch. After
-  # that, update chatly-sdk in server and client, and remove the steps "Get the SDK"
-  SDK_REF: docs/77-calls-security-review
-
 jobs:
   server:
     runs-on: ubuntu-latest
@@ -28,15 +23,6 @@ jobs:
           node-version: 22
       - run: npm ci
         working-directory: server
-      - name: Get the SDK
-        run: |
-          git clone --quiet --depth 1 --branch "$SDK_REF" https://github.com/bharath-arch/chatly-sdk "$RUNNER_TEMP/sdk"
-          cd "$RUNNER_TEMP/sdk"
-          npm ci
-          npm run build
-          npm pack --pack-destination "$RUNNER_TEMP"
-      - run: npm install --no-save "$RUNNER_TEMP"/chatly-sdk-*.tgz
-        working-directory: server
       - run: npm test
         working-directory: server
         env:
@@ -51,15 +37,6 @@ jobs:
           node-version: 22
       - run: npm ci
         working-directory: client
-      - name: Get the SDK
-        run: |
-          git clone --quiet --depth 1 --branch "$SDK_REF" https://github.com/bharath-arch/chatly-sdk "$RUNNER_TEMP/sdk"
-          cd "$RUNNER_TEMP/sdk"
-          npm ci
-          npm run build
-          npm pack --pack-destination "$RUNNER_TEMP"
-      - run: npm install --no-save "$RUNNER_TEMP"/chatly-sdk-*.tgz
-        working-directory: client
       - run: npm run build
         working-directory: client
 
@@ -71,16 +48,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Get the SDK
-        run: |
-          git clone --quiet --depth 1 --branch "$SDK_REF" https://github.com/bharath-arch/chatly-sdk "$RUNNER_TEMP/sdk"
-          cd "$RUNNER_TEMP/sdk"
-          npm ci
-          npm run build
-          npm pack --pack-destination "$RUNNER_TEMP"
       - run: |
           for folder in server client; do
-            (cd "$folder" && npm ci && npm install --no-save "$RUNNER_TEMP"/chatly-sdk-*.tgz)
+            (cd "$folder" && npm ci)
           done
           cd e2e && npm ci && npx playwright install chromium
       - name: Call each other
